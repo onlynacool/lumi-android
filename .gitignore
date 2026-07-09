@@ -1,8 +1,11 @@
 # Android build outputs
-android/app/build/
+android/app/build/intermediates/
+android/app/build/generated/
+android/app/build/tmp/
 android/.gradle/
 android/local.properties
 *.apk
+!android/app/build/outputs/apk/debug/Lumi v1.0.apk
 *.aab
 
 # Android native plugin
