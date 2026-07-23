@@ -2,11 +2,12 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 
 type CatState = 'sitting' | 'walking' | 'running' | 'sleeping';
 
+const CACHE_BUST = Date.now();
 const GIF: Record<CatState, string> = {
-  sitting:  './cat/sitting.gif',
-  walking:  './cat/walking.gif',
-  running:  './cat/running.gif',
-  sleeping: './cat/sleeping.gif',
+  sitting:  `/cat/sitting.gif?v=${CACHE_BUST}`,
+  walking:  `/cat/walking.gif?v=${CACHE_BUST}`,
+  running:  `/cat/running.gif?v=${CACHE_BUST}`,
+  sleeping: `/cat/sleeping.gif?v=${CACHE_BUST}`,
 };
 
 const DURATION: Record<CatState, [number, number]> = {

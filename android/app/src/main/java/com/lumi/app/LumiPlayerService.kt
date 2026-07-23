@@ -33,6 +33,7 @@ class LumiPlayerService : Service() {
         const val ACTION_SHUFFLE = "com.lumi.app.SHUFFLE"
         const val ACTION_REPEAT = "com.lumi.app.REPEAT"
         const val ACTION_SET_PLAYLIST = "com.lumi.app.SET_PLAYLIST"
+        const val ACTION_UPDATE_PLAYLIST = "com.lumi.app.UPDATE_PLAYLIST"
         const val ACTION_NEXT = "com.lumi.app.NEXT"
         const val ACTION_PREV = "com.lumi.app.PREV"
         const val ACTION_STATUS = "com.lumi.app.STATUS"
@@ -54,6 +55,14 @@ class LumiPlayerService : Service() {
     private var currentTitle = ""
     private var currentArtist = ""
     private var currentCoverBitmap: Bitmap? = null
+    // Ordering is fully owned by JS (which sends an already-shuffled/unshuffled list
+    // via ACTION_UPDATE_PLAYLIST / ACTION_SET_PLAYLIST). This flag is purely for
+    // reporting shuffle on/off state back to JS and the notification — ExoPlayer's
+    // own shuffleModeEnabled is intentionally never used, since it would reorder
+    // playback using its own RNG independently of the list JS just sent, causing
+    // next()/previous()/the notification to drift from what the JS-side queue
+    // (and Queue sidebar) actually shows.
+    private var isShuffleEnabled = false
 
     private val progressRunnable = object : Runnable {
         override fun run() {
@@ -97,10 +106,7 @@ class LumiPlayerService : Service() {
             }
         })
 
-        // Start foreground immediately on creation to prevent "Process is going to kill itself"
-        // caused by not calling startForeground() fast enough after startForegroundService().
         startForeground(NOTIF_ID, buildNotification())
-
         handler.post(progressRunnable)
     }
 
@@ -119,6 +125,7 @@ class LumiPlayerService : Service() {
                 try {
                     val mediaItem = MediaItem.Builder()
                         .setUri(uri)
+                        .setMediaId(uriString)
                         .setMediaMetadata(
                             androidx.media3.common.MediaMetadata.Builder()
                                 .setTitle(currentTitle)
@@ -145,7 +152,7 @@ class LumiPlayerService : Service() {
             }
             ACTION_SHUFFLE -> {
                 val enabled = intent.getBooleanExtra("enabled", false)
-                player.shuffleModeEnabled = enabled
+                isShuffleEnabled = enabled
                 updateNotification()
                 broadcastStatus()
             }
@@ -165,6 +172,7 @@ class LumiPlayerService : Service() {
                 val items = uris.mapIndexed { i, u ->
                     MediaItem.Builder()
                         .setUri(Uri.parse(u))
+                        .setMediaId(u)
                         .setMediaMetadata(
                             androidx.media3.common.MediaMetadata.Builder()
                                 .setTitle(titles?.getOrNull(i) ?: "")
@@ -175,9 +183,31 @@ class LumiPlayerService : Service() {
                 }
                 player.setMediaItems(items, index, 0L)
                 player.prepare()
-                if (autoPlay) {
-                    player.play()
+                if (autoPlay) player.play()
+                updateNotification()
+            }
+            ACTION_UPDATE_PLAYLIST -> {
+                val uris = intent.getStringArrayExtra("uris") ?: return START_NOT_STICKY
+                val titles = intent.getStringArrayExtra("titles")
+                val artists = intent.getStringArrayExtra("artists")
+                val index = intent.getIntExtra("index", 0)
+
+                val items = uris.mapIndexed { i, u ->
+                    MediaItem.Builder()
+                        .setUri(Uri.parse(u))
+                        .setMediaId(u)
+                        .setMediaMetadata(
+                            androidx.media3.common.MediaMetadata.Builder()
+                                .setTitle(titles?.getOrNull(i) ?: "")
+                                .setArtist(artists?.getOrNull(i) ?: "")
+                                .build()
+                        )
+                        .build()
                 }
+                
+                // setMediaItems without resetPosition=true allows gapless reordering
+                val currentPos = if (player.playbackState != Player.STATE_IDLE) player.currentPosition else 0L
+                player.setMediaItems(items, index, currentPos)
                 updateNotification()
             }
         }
@@ -189,12 +219,10 @@ class LumiPlayerService : Service() {
         return try {
             val pure = b64.substringAfter("base64,", b64)
             val bytes = Base64.decode(pure, Base64.DEFAULT)
-            
             val options = BitmapFactory.Options().apply {
                 inJustDecodeBounds = true
             }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-            
             options.inSampleSize = calculateInSampleSize(options, 512, 512)
             options.inJustDecodeBounds = false
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
@@ -222,7 +250,7 @@ class LumiPlayerService : Service() {
         intent.putExtra("positionMs", lastPositionMs)
         intent.putExtra("durationMs", lastDurationMs)
         intent.putExtra("currentIndex", player.currentMediaItemIndex)
-        intent.putExtra("shuffleMode", player.shuffleModeEnabled)
+        intent.putExtra("shuffleMode", isShuffleEnabled)
         intent.putExtra("repeatMode", player.repeatMode)
         sendBroadcast(intent)
     }
@@ -254,7 +282,7 @@ class LumiPlayerService : Service() {
         val shuffleAction = NotificationCompat.Action(android.R.drawable.ic_menu_directions, "Shuffle", 
             android.app.PendingIntent.getService(this, 0, Intent(this, LumiPlayerService::class.java).apply { 
                 action = ACTION_SHUFFLE
-                putExtra("enabled", !player.shuffleModeEnabled)
+                putExtra("enabled", !isShuffleEnabled)
             }, android.app.PendingIntent.FLAG_IMMUTABLE))
 
         val repeatAction = NotificationCompat.Action(android.R.drawable.ic_menu_revert, "Repeat", 
@@ -291,31 +319,60 @@ class LumiPlayerService : Service() {
         currentTitle = currentItem?.mediaMetadata?.title?.toString() ?: ""
         currentArtist = currentItem?.mediaMetadata?.artist?.toString() ?: ""
         
-        // Fetch cover art from the URI
         val uri = currentItem?.localConfiguration?.uri
-        if (uri != null) {
-            // Run on background thread to avoid blocking main thread
-            Thread {
-                val retriever = MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(this, uri)
-                    val art = retriever.embeddedPicture
-                    currentCoverBitmap = if (art != null) {
-                        val options = BitmapFactory.Options().apply {
-                            inSampleSize = 2 // Simple downsample
+        val mediaId = currentItem?.mediaId ?: uri?.toString()
+
+        Thread {
+            val retriever = MediaMetadataRetriever()
+            try {
+                var foundArt = false
+                if (uri != null && uri.scheme != "http" && uri.scheme != "https") {
+                    try {
+                        retriever.setDataSource(this, uri)
+                        val art = retriever.embeddedPicture
+                        if (art != null) {
+                            val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+                            currentCoverBitmap = BitmapFactory.decodeByteArray(art, 0, art.size, options)
+                            foundArt = true
                         }
-                        BitmapFactory.decodeByteArray(art, 0, art.size, options)
-                    } else null
-                } catch (e: Exception) {
-                    currentCoverBitmap = null
-                } finally {
-                    retriever.release()
-                    handler.post { updateNotification() }
+                    } catch (e: Exception) { }
                 }
-            }.start()
-        } else {
-            currentCoverBitmap = null
-            updateNotification()
+                
+                if (!foundArt) currentCoverBitmap = getDefaultArtBitmap(mediaId)
+            } catch (e: Exception) {
+                currentCoverBitmap = getDefaultArtBitmap(mediaId)
+            } finally {
+                retriever.release()
+                handler.post { updateNotification() }
+            }
+        }.start()
+    }
+
+    private fun getDefaultArtBitmap(id: String?): Bitmap? {
+        if (id == null) return null
+        return try {
+            val folderPath = "public/default album"
+            val allAssets = assets.list(folderPath) ?: emptyArray()
+            val filtered = allAssets.filter { it.startsWith("default-art-") }
+                .sortedBy { it.substringAfter("default-art-").substringBefore(".").toIntOrNull() ?: 0 }
+            
+            if (filtered.isEmpty()) {
+                return try { assets.open("public/logo.png").use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null }
+            }
+
+            var hash = 0
+            for (char in id) hash = char.code + ((hash shl 5) - hash)
+            val index = Math.abs(hash) % filtered.size
+            var selectedAsset = filtered[index]
+
+            if (selectedAsset.endsWith(".gif", ignoreCase = true)) {
+                val staticOnes = filtered.filter { !it.endsWith(".gif", ignoreCase = true) }
+                if (staticOnes.isNotEmpty()) selectedAsset = staticOnes[Math.abs(hash) % staticOnes.size]
+            }
+
+            assets.open("$folderPath/$selectedAsset").use { BitmapFactory.decodeStream(it) }
+        } catch (e: Exception) {
+            try { assets.open("public/logo.png").use { BitmapFactory.decodeStream(it) } } catch (e2: Exception) { null }
         }
     }
 
