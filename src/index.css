@@ -26,3 +26,894 @@ html, body, #root {
 .animate-music-bar-1 { animation: music-bar 0.8s ease-in-out infinite; }
 .animate-music-bar-2 { animation: music-bar 0.6s ease-in-out infinite 0.1s; }
 .animate-music-bar-3 { animation: music-bar 1.0s ease-in-out infinite 0.2s; }
+
+.lumi-artwork-wrapper{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    user-select:none;
+}
+
+.lumi-artwork{
+    position:relative;
+    overflow:hidden;
+    width:100%;
+    height:100%;
+    background:#171717;
+    transition:
+        transform .25s ease,
+        box-shadow .25s ease,
+        opacity .25s ease;
+}
+
+.lumi-artwork img{
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    display:block;
+    user-select:none;
+    pointer-events:none;
+}
+
+.lumi-artwork-shadow{
+    box-shadow:
+        0 12px 40px rgba(0,0,0,.45);
+}
+
+.lumi-artwork-animated:hover{
+    transform:scale(1.02);
+}
+
+.lumi-artwork-loading{
+    width:100%;
+    height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+
+.lumi-artwork-spinner{
+    width:42px;
+    height:42px;
+    border-radius:50%;
+    border:4px solid rgba(255,255,255,.15);
+    border-top-color:#7ad7ff;
+    animation:lumi-spin 1s linear infinite;
+}
+
+.lumi-artwork-title{
+    font-size:.9rem;
+    color:#bfbfbf;
+    text-align:center;
+    max-width:100%;
+    overflow:hidden;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+}
+
+@keyframes lumi-spin{
+    from{
+        transform:rotate(0deg);
+    }
+    to{
+        transform:rotate(360deg);
+    }
+}
+
+/* ===========================
+   Time Display
+=========================== */
+
+.lumi-time-display{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    font-size:.9rem;
+    color:#c9c9c9;
+    user-select:none;
+    letter-spacing:.3px;
+}
+
+.lumi-current-time,
+.lumi-duration{
+    min-width:54px;
+    font-weight:500;
+    font-variant-numeric:tabular-nums;
+}
+
+.lumi-current-time{
+    text-align:left;
+}
+
+.lumi-duration{
+    text-align:right;
+}
+
+.lumi-time-separator{
+    flex:1;
+    height:1px;
+    background:rgba(255,255,255,.08);
+}
+
+/* ===========================
+   SEEK BAR
+=========================== */
+
+.lumi-seekbar{
+
+    width:100%;
+
+    display:flex;
+
+    align-items:center;
+
+}
+
+.lumi-seekbar.disabled{
+
+    opacity:.45;
+
+    pointer-events:none;
+
+}
+
+.lumi-seekbar-track{
+
+    position:relative;
+
+    width:100%;
+
+    height:7px;
+
+    border-radius:999px;
+
+    background:#1d1d1d;
+
+    cursor:pointer;
+
+    overflow:hidden;
+
+}
+
+.lumi-seekbar-buffer{
+
+    position:absolute;
+
+    left:0;
+
+    top:0;
+
+    bottom:0;
+
+    background:#414141;
+
+}
+
+.lumi-seekbar-progress{
+
+    position:absolute;
+
+    left:0;
+
+    top:0;
+
+    bottom:0;
+
+    background:#68d7ff;
+
+    transition:width .08s linear;
+
+}
+
+.lumi-seekbar-thumb{
+
+    position:absolute;
+
+    top:50%;
+
+    width:16px;
+
+    height:16px;
+
+    border-radius:50%;
+
+    background:white;
+
+    transform:translate(-50%,-50%);
+
+    box-shadow:0 0 12px rgba(104,215,255,.45);
+
+    transition:
+        transform .18s ease,
+        box-shadow .18s ease;
+
+}
+
+.lumi-seekbar-track:hover
+.lumi-seekbar-thumb{
+
+    transform:
+        translate(-50%,-50%)
+        scale(1.12);
+
+}
+
+.lumi-seekbar-track:hover{
+
+    height:9px;
+
+}
+
+/* ===========================
+   PLAYBACK CONTROLS
+=========================== */
+
+.lumi-controls{
+
+    display:flex;
+
+    justify-content:center;
+
+    align-items:center;
+
+    gap:18px;
+
+    width:100%;
+
+}
+
+.lumi-icon-button{
+
+    width:46px;
+
+    height:46px;
+
+    border:none;
+
+    border-radius:50%;
+
+    background:transparent;
+
+    color:#d8d8d8;
+
+    cursor:pointer;
+
+    font-size:20px;
+
+    transition:
+        background .2s,
+        transform .2s,
+        color .2s;
+
+}
+
+.lumi-icon-button:hover{
+
+    background:#232323;
+
+    transform:scale(1.08);
+
+}
+
+.lumi-icon-button.active{
+
+    color:#68d7ff;
+
+}
+
+.lumi-play-button{
+
+    border:none;
+
+    border-radius:50%;
+
+    cursor:pointer;
+
+    background:#68d7ff;
+
+    color:#000;
+
+    font-weight:bold;
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    transition:
+        transform .2s,
+        box-shadow .2s;
+
+}
+
+.lumi-play-button:hover{
+
+    transform:scale(1.06);
+
+    box-shadow:
+        0 0 22px rgba(104,215,255,.45);
+
+}
+
+.lumi-play-button:disabled,
+.lumi-icon-button:disabled{
+
+    opacity:.45;
+
+    cursor:default;
+
+}
+
+/* ===========================
+   VOLUME
+=========================== */
+
+.lumi-volume{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:12px;
+
+}
+
+.lumi-volume-button{
+
+    width:40px;
+
+    height:40px;
+
+    border:none;
+
+    border-radius:50%;
+
+    background:transparent;
+
+    color:#ddd;
+
+    cursor:pointer;
+
+    font-size:18px;
+
+    transition:
+        background .2s,
+        transform .2s;
+
+}
+
+.lumi-volume-button:hover{
+
+    background:#222;
+
+    transform:scale(1.05);
+
+}
+
+.lumi-volume-slider{
+
+    width:140px;
+
+    cursor:pointer;
+
+}
+
+/* ===========================
+   MINI PLAYER
+=========================== */
+
+.lumi-mini-player{
+
+    display:grid;
+
+    grid-template-columns:320px 1fr 260px;
+
+    align-items:center;
+
+    gap:28px;
+
+    padding:18px 28px;
+
+    background:#111;
+
+    border-top:1px solid rgba(255,255,255,.06);
+
+    min-height:96px;
+
+    box-sizing:border-box;
+
+}
+
+.lumi-mini-left{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:16px;
+
+    overflow:hidden;
+
+}
+
+.lumi-mini-info{
+
+    min-width:0;
+
+}
+
+.lumi-mini-info h3{
+
+    margin:0;
+
+    color:white;
+
+    font-size:17px;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+
+    white-space:nowrap;
+
+}
+
+.lumi-mini-info p{
+
+    margin-top:6px;
+
+    color:#9b9b9b;
+
+    font-size:14px;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+
+    white-space:nowrap;
+
+}
+
+.lumi-mini-center{
+
+    display:flex;
+
+    justify-content:center;
+
+}
+
+.lumi-mini-right{
+
+    display:flex;
+
+    justify-content:flex-end;
+
+}
+
+@media(max-width:1050px){
+
+    .lumi-mini-player{
+
+        grid-template-columns:1fr;
+
+        gap:18px;
+
+    }
+
+    .lumi-mini-right{
+
+        justify-content:center;
+
+    }
+
+}
+
+/* ===========================
+   SONG ROW
+=========================== */
+
+.lumi-song-row{
+
+    display:grid;
+
+    grid-template-columns:60px 1fr auto;
+
+    gap:16px;
+
+    align-items:center;
+
+    padding:10px 14px;
+
+    border-radius:12px;
+
+    cursor:pointer;
+
+    transition:
+        background .18s,
+        transform .18s;
+
+}
+
+.lumi-song-row:hover{
+
+    background:#1b1b1b;
+
+}
+
+.lumi-song-row.active{
+
+    background:#232323;
+
+}
+
+.lumi-song-row-info{
+
+    min-width:0;
+
+}
+
+.lumi-song-title{
+
+    color:white;
+
+    display:flex;
+
+    align-items:center;
+
+    gap:10px;
+
+    font-size:16px;
+
+    overflow:hidden;
+
+    white-space:nowrap;
+
+    text-overflow:ellipsis;
+
+}
+
+.lumi-song-artist{
+
+    margin-top:4px;
+
+    color:#9b9b9b;
+
+    font-size:14px;
+
+    overflow:hidden;
+
+    white-space:nowrap;
+
+    text-overflow:ellipsis;
+
+}
+
+.lumi-song-duration{
+
+    color:#909090;
+
+    font-size:13px;
+
+}
+
+.lumi-playing-indicator{
+
+    color:#68d7ff;
+
+    font-size:12px;
+
+}
+
+/* ===========================
+   QUEUE SIDEBAR
+=========================== */
+
+.lumi-queue-sidebar{
+position:fixed;
+top:0;
+right:-420px;
+width:420px;
+max-width:90vw;
+height:100vh;
+background:#111;
+border-left:1px solid rgba(255,255,255,.06);
+transition:right .25s ease;
+display:flex;
+flex-direction:column;
+z-index:200;
+}
+
+.lumi-queue-sidebar.open{
+right:0;
+}
+
+.lumi-queue-header{
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:22px;
+border-bottom:1px solid rgba(255,255,255,.06);
+}
+
+.lumi-queue-header h2{
+margin:0;
+font-size:22px;
+}
+
+.lumi-queue-header button{
+background:none;
+border:none;
+color:white;
+font-size:22px;
+cursor:pointer;
+}
+
+.lumi-queue-list{
+overflow-y:auto;
+padding:12px;
+flex:1;
+}
+
+.lumi-queue-empty{
+display:flex;
+justify-content:center;
+align-items:center;
+height:100%;
+color:#8d8d8d;
+}
+
+/* ===========================
+   LUMI DESKTOP APPLICATION SHELL
+=========================== */
+
+:root {
+  --lumi-player-height: 98px;
+}
+
+.lumi-desktop-shell {
+  position: fixed;
+  inset: 0;
+
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+
+  width: 100%;
+  height: 100%;
+
+  min-width: 760px;
+  min-height: 520px;
+
+  overflow: hidden;
+
+  background:
+    radial-gradient(
+      circle at 50% -20%,
+      rgba(34, 211, 238, 0.07),
+      transparent 42%
+    ),
+    #050505;
+
+  color: #fff;
+}
+
+.lumi-desktop-main {
+  position: relative;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+}
+
+.lumi-desktop-player-slot {
+  position: relative;
+  z-index: 40;
+
+  width: 100%;
+
+  background: rgba(5, 5, 5, 0.96);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+/*
+ * Shared desktop scroll region.
+ *
+ * Pages placed inside DesktopLayout can use this class instead of creating
+ * fixed/mobile-style full-screen layers.
+ */
+.lumi-desktop-scroll {
+  position: absolute;
+  inset: 0;
+
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+}
+
+/*
+ * General desktop page container.
+ */
+.lumi-desktop-page {
+  width: min(100%, 1600px);
+  min-height: 100%;
+
+  margin: 0 auto;
+
+  padding:
+    clamp(28px, 4vw, 64px)
+    clamp(28px, 5vw, 80px)
+    56px;
+
+  box-sizing: border-box;
+}
+
+/*
+ * Large desktop content width helper.
+ */
+.lumi-desktop-content-width {
+  width: min(100%, 1440px);
+  margin-inline: auto;
+}
+
+/*
+ * Desktop card grid used by the library/home view.
+ *
+ * Unlike the old mobile-first two-column layout, the number of columns grows
+ * naturally with the available PC window width.
+ */
+.lumi-desktop-library-grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(auto-fill, minmax(190px, 1fr));
+
+  gap: clamp(18px, 2vw, 28px);
+}
+
+/*
+ * Desktop two-column workspace.
+ *
+ * Useful for playlist pages and future library/detail layouts.
+ */
+.lumi-desktop-workspace {
+  display: grid;
+  grid-template-columns:
+    minmax(240px, 340px)
+    minmax(0, 1fr);
+
+  gap: clamp(28px, 4vw, 64px);
+
+  align-items: start;
+}
+
+/*
+ * Now Playing overlay host.
+ *
+ * DesktopPlayer can be mounted here instead of using the old vertically
+ * stacked mobile fullscreen layout.
+ */
+.lumi-now-playing-desktop {
+  position: absolute;
+  inset: 0;
+
+  z-index: 50;
+
+  display: flex;
+
+  min-width: 0;
+  min-height: 0;
+
+  overflow: hidden;
+
+  background:
+    radial-gradient(
+      circle at 28% 48%,
+      rgba(34, 211, 238, 0.10),
+      transparent 34%
+    ),
+    rgba(5, 5, 5, 0.985);
+}
+
+.lumi-now-playing-desktop[hidden] {
+  display: none;
+}
+
+/*
+ * Window-size fallback.
+
+ * Lumi is now desktop-oriented, but Electron windows can still be resized.
+ * We keep the layout usable instead of switching back to a phone UI.
+ */
+@media (max-width: 980px) {
+  .lumi-desktop-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .lumi-desktop-page {
+    padding-inline: 28px;
+  }
+
+  .lumi-desktop-library-grid {
+    grid-template-columns:
+      repeat(auto-fill, minmax(160px, 1fr));
+  }
+}
+
+/* =========================================================
+   LUMI GLOBAL SCROLLBAR
+   ========================================================= */
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #27272a #050505;
+}
+
+/* Chromium / Electron */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #050505;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 999px;
+  border: 2px solid #050505;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: #52525b;
+}
+
+::-webkit-scrollbar-corner {
+  background: #050505;
+}
+
+
+
+/* =========================================================
+   LUMI ANDROID / CAPACITOR MOBILE SURFACE
+   Phase 2: preserve Electron visual language, reflow for touch.
+   ========================================================= */
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #050505;
+}
+body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button, input, select { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+@media (max-width: 700px) {
+  * { scrollbar-width: none; }
+  ::-webkit-scrollbar { width: 0; height: 0; display: none; }
+  .lumi-desktop-shell { min-width: 0; min-height: 0; }
+  .lumi-desktop-page { padding: 20px 16px calc(110px + env(safe-area-inset-bottom)); }
+  .lumi-desktop-library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+@media (max-width: 360px) {
+  .lumi-desktop-library-grid { grid-template-columns: 1fr; }
+}

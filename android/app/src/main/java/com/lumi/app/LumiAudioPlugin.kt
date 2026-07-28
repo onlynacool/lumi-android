@@ -179,10 +179,22 @@ class LumiAudioPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun getStatus(call: PluginCall) {
+        val ret = JSObject()
+        ret.put("isPlaying", LumiPlayerService.lastIsPlaying)
+        ret.put("positionMs", LumiPlayerService.lastPositionMs)
+        ret.put("durationMs", LumiPlayerService.lastDurationMs)
+        ret.put("currentIndex", LumiPlayerService.lastCurrentIndex)
+        ret.put("shuffleMode", LumiPlayerService.lastShuffleMode)
+        ret.put("repeatMode", LumiPlayerService.lastRepeatMode)
+        call.resolve(ret)
+    }
+
+    @PluginMethod
     fun pause(call: PluginCall) { startServiceProperly(Intent(context, LumiPlayerService::class.java).apply { action = LumiPlayerService.ACTION_PAUSE }); call.resolve() }
 
     @PluginMethod
-    fun updatePlaylist(call: PluginCall) {
+    fun updateQueue(call: PluginCall) {
         val songs = call.getArray("songs") ?: return call.reject("songs required")
         val index = call.getInt("index", 0) ?: 0
         val uris = mutableListOf<String>(); val titles = mutableListOf<String>(); val artists = mutableListOf<String>()

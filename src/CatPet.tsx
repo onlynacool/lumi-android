@@ -3,11 +3,15 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 type CatState = 'sitting' | 'walking' | 'running' | 'sleeping';
 
 const CACHE_BUST = Date.now();
+
+const catAsset = (fileName: string) =>
+  `./cat/${fileName}?v=${CACHE_BUST}`;
+
 const GIF: Record<CatState, string> = {
-  sitting:  `/cat/sitting.gif?v=${CACHE_BUST}`,
-  walking:  `/cat/walking.gif?v=${CACHE_BUST}`,
-  running:  `/cat/running.gif?v=${CACHE_BUST}`,
-  sleeping: `/cat/sleeping.gif?v=${CACHE_BUST}`,
+  sitting: catAsset('sitting.gif'),
+  walking: catAsset('walking.gif'),
+  running: catAsset('running.gif'),
+  sleeping: catAsset('sleeping.gif'),
 };
 
 const DURATION: Record<CatState, [number, number]> = {

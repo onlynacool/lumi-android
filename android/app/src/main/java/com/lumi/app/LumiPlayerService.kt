@@ -46,6 +46,9 @@ class LumiPlayerService : Service() {
         @Volatile var lastIsPlaying = false
         @Volatile var lastPositionMs = 0L
         @Volatile var lastDurationMs = 0L
+        @Volatile var lastCurrentIndex = -1
+        @Volatile var lastShuffleMode = false
+        @Volatile var lastRepeatMode = Player.REPEAT_MODE_ALL
         @Volatile var nextCoverB64: String? = null
     }
 
@@ -245,6 +248,10 @@ class LumiPlayerService : Service() {
     private fun broadcastStatus() {
         lastPositionMs = if (player.duration > 0) player.currentPosition else 0
         lastDurationMs = if (player.duration > 0) player.duration else 0
+        lastIsPlaying = player.isPlaying
+        lastCurrentIndex = player.currentMediaItemIndex
+        lastShuffleMode = isShuffleEnabled
+        lastRepeatMode = player.repeatMode
         val intent = Intent(ACTION_STATUS).setPackage(packageName)
         intent.putExtra("isPlaying", player.isPlaying)
         intent.putExtra("positionMs", lastPositionMs)
