@@ -33,16 +33,15 @@ class LumiWidgetProvider : AppWidgetProvider() {
         const val ACTION_UPDATE_WIDGET = "com.lumi.app.UPDATE_WIDGET"
         
         private var currentAnimation = "sleep"
-private var currentFrame = 0
-private var zoomOnce = false
+        private var currentFrame = 0
 
-private val RUN_FRAMES = intArrayOf(
-    R.drawable.run_01,
-    R.drawable.run_02,
-    R.drawable.run_03,
-    R.drawable.run_04,
-    R.drawable.run_05
-)
+        private val RUN_FRAMES = intArrayOf(
+            R.drawable.run_01,
+            R.drawable.run_02,
+            R.drawable.run_03,
+            R.drawable.run_04,
+            R.drawable.run_05,
+        )
 
 private val SIT_FRAMES = intArrayOf(
     R.drawable.sit_01,
@@ -70,21 +69,14 @@ private val ZOOM_FRAMES = intArrayOf(
                 val views = RemoteViews(context.packageName, R.layout.lumi_widget)
 
             // Set text from service's last known state
-            views.setTextViewText(R.id.widget_title, if (LumiPlayerService.lastTitle.isNotEmpty()) LumiPlayerService.lastTitle else "Not Playing")
-            views.setTextViewText(R.id.widget_artist, if (LumiPlayerService.lastArtist.isNotEmpty()) LumiPlayerService.lastArtist else "Lumi")
+            views.setTextViewText(R.id.widget_title, LumiPlayerService.lastTitle.ifEmpty { "Not Playing" })
+            views.setTextViewText(R.id.widget_artist, LumiPlayerService.lastArtist.ifEmpty { "Lumi" })
 
             currentAnimation = when {
-
-    !LumiPlayerService.lastIsPlaying &&
-            LumiPlayerService.lastCurrentIndex == -1 ->
-        "sleep"
-
-    !LumiPlayerService.lastIsPlaying ->
-        "sit"
-
-    else ->
-        "run"
-}
+                !LumiPlayerService.lastIsPlaying && LumiPlayerService.lastCurrentIndex == -1 -> "sleep"
+                !LumiPlayerService.lastIsPlaying -> "sit"
+                else -> "run"
+            }
 
 views.setImageViewResource(
     R.id.cat_gif,

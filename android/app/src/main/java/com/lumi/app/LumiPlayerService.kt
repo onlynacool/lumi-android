@@ -5,7 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -91,11 +90,12 @@ class LumiPlayerService : Service() {
         }
     }
 
+    @UnstableApi
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
 
-        wifiLock = (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
+        wifiLock = (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager)
             .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Lumi:WifiLock")
         
         val audioAttributes = AudioAttributes.Builder()
@@ -496,6 +496,7 @@ class LumiPlayerService : Service() {
         }
     }
 
+    @UnstableApi
     private fun updateNotification() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             try {

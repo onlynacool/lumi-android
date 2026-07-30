@@ -1,8 +1,6 @@
 package com.lumi.app
 
 import android.content.Intent
-import android.content.ServiceConnection
-import android.content.ComponentName
 import android.content.Context
 import android.content.IntentFilter
 import android.content.BroadcastReceiver
@@ -10,7 +8,6 @@ import android.media.MediaMetadataRetriever
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.os.IBinder
 import android.util.Base64
 import androidx.activity.result.ActivityResult
 import androidx.core.content.ContextCompat
@@ -25,6 +22,7 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
+@Suppress("unused")
 @CapacitorPlugin(name = "LumiAudio")
 class LumiAudioPlugin : Plugin() {
 
@@ -48,6 +46,7 @@ class LumiAudioPlugin : Plugin() {
                 LumiPlayerService.ACTION_ENDED -> notifyListeners("trackEnded", JSObject())
                 LumiPlayerService.ACTION_REMOTE_NEXT -> notifyListeners("remoteNext", JSObject())
                 LumiPlayerService.ACTION_REMOTE_PREV -> notifyListeners("remotePrev", JSObject())
+                else -> {}
             }
         }
     }
