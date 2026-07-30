@@ -51,6 +51,8 @@ export interface LumiAudioPlugin {
   setRepeat(options: { mode: number }): Promise<void>;
 
   getArtwork(options: { uri: string }): Promise<{ cover?: string | null }>;
+  clearCache(): Promise<void>;
+  checkConnectivity(): Promise<{ online: boolean }>;
 
   getStatus(): Promise<{
     isPlaying: boolean;
@@ -59,6 +61,7 @@ export interface LumiAudioPlugin {
     currentIndex: number;
     shuffleMode: boolean;
     repeatMode: number;
+    playbackState: number;
   }>;
 
   addListener(
@@ -70,6 +73,7 @@ export interface LumiAudioPlugin {
       currentIndex: number;
       shuffleMode: boolean;
       repeatMode: number;
+      playbackState: number;
     }) => void
   ): Promise<{ remove: () => void }>;
 

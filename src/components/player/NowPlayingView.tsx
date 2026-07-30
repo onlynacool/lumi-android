@@ -10,6 +10,7 @@ type Props = {
   playlist: Playlist | null;
   currentCover: string | null;
   defaultArts: string[];
+  playbackState: number;
   isVinylMode: boolean;
   isPlaying: boolean;
   progress: number;
@@ -36,6 +37,7 @@ export default function NowPlayingView({
   playlist: currentPlaylist,
   currentCover,
   defaultArts,
+  playbackState,
   isVinylMode,
   isPlaying,
   progress,
@@ -290,12 +292,16 @@ export default function NowPlayingView({
 
                     <button
                       onClick={onTogglePlay}
-                      className={`w-[72px] h-[72px] ${brandBg} rounded-full flex items-center justify-center shadow-[0_15px_50px_rgba(34,211,238,0.18)] hover:scale-105 active:scale-95 transition-transform`}
+                      className={`relative w-[72px] h-[72px] ${brandBg} rounded-full flex items-center justify-center shadow-[0_15px_50px_rgba(34,211,238,0.18)] hover:scale-105 active:scale-95 transition-transform`}
                       title={isPlaying ? 'Pause' : 'Play'}
                     >
-                      {isPlaying
-                        ? <Pause size={34} className="text-black" fill="currentColor" />
-                        : <Play size={34} className="text-black ml-1.5" fill="currentColor" />}
+                      {playbackState === 2 ? (
+                        <div className="w-10 h-10 border-4 border-black/20 border-t-black rounded-full animate-spin" />
+                      ) : isPlaying ? (
+                        <Pause size={34} className="text-black" fill="currentColor" />
+                      ) : (
+                        <Play size={34} className="text-black ml-1.5" fill="currentColor" />
+                      )}
                     </button>
 
                     <button

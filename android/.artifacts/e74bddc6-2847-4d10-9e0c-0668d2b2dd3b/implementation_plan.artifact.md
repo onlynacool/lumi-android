@@ -1,31 +1,51 @@
-# Implementation Plan - Persistent Background Service & Widget Animation
+# Implementation Plan - Cloud Playback Stability & Network Diagnostics
 
-The goal is to keep the `LumiPlayerService` running after the app is removed from the recent tasks list and ensure the widget animations (like "sleep" or "sit") continue to play even when music is paused.
+This plan addresses the issue where cloud songs fail to load when skipping from the widget and adds a network health indicator for Drive playlists.
 
 ## User Review Required
 
 > [!IMPORTANT]
-> By keeping the service running after the app is swiped away, the notification will persist. This is standard for music players, but ensures the widget stays "alive".
+> I will be adding a **Network Health** indicator to the top of the app. This will help you identify if Google Drive connectivity is lost while you're walking outside or on a weak data connection.
+>
+> For the playback failure, I will implement a **Retry & Robust HTTP** logic. If a cloud song fails to load (the "0:00" issue), the player will automatically attempt to reconnect.
 
 ## Proposed Changes
 
-### Media Service
+### Media Service (Android)
+
 #### [MODIFY] [LumiPlayerService.kt](file:///D:/lumi-android/android/app/src/main/java/com/lumi/app/LumiPlayerService.kt)
-- **Persistent Service**: Remove the logic in `onTaskRemoved` that stops the player and service. This allows the background process to stay alive.
-- **Continuous Widget Animation**:
-    - Modify `widgetAnimationRunnable` to run unconditionally (every 1000ms).
-    - Remove the logic in `onIsPlayingChanged` that starts/stops the animation runnable based on playback state.
-    - Start the `widgetAnimationRunnable` in `onCreate`.
+- **Robust HTTP Factory**: Configure `DefaultHttpDataSource` with a 15-second connect timeout and 30-second read timeout. This ensures the player is more patient with mobile data.
+- **Error Handing & Retry**:
+    - Implement a `retryCount` mechanism in `onPlayerError`. If a remote song fails, the player will wait 2 seconds and try again (up to 3 times).
+    - Add `playbackState` (Idle, Buffering, Ready, Ended) to the broadcast status so the UI can show a "Connecting..." state instead of "0:00".
+- **Wake Lock**: Explicitly ensure `WifiLock` is held for remote URIs if Wi-Fi is available.
+
+### Capacitor Plugin (Android)
+
+#### [MODIFY] [LumiAudioPlugin.kt](file:///D:/lumi-android/android/app/src/main/java/com/lumi/app/LumiAudioPlugin.kt)
+- **New Method: `checkConnectivity`**: Pings the Google Drive API to verify if the key/token is valid and the network is reachable.
+- Update the status broadcast to include the new playback state fields.
+
+### User Interface (TypeScript)
+
+#### [MODIFY] [HomeView.tsx](file:///D:/lumi-android/src/views/HomeView.tsx) & [PlaylistView.tsx](file:///D:/lumi-android/src/views/PlaylistView.tsx)
+- Add a small "Cloud Status" indicator in the header.
+- Green = Connected, Yellow = Reconnecting/Weak, Red = Offline.
+
+#### [MODIFY] [usePlayback.ts](file:///D:/lumi-android/src/hooks/usePlayback.ts)
+- Update state to handle `playbackState` and `error` from the native layer.
+- Ensure the UI shows a loading spinner or "Buffering" text when the player is fetching cloud data.
 
 ## Verification Plan
 
 ### Automated Tests
-- Run `gradlew app:assembleDebug` to verify no compilation errors.
+- Build with `gradlew app:assembleDebug`.
 
 ### Manual Verification
-1. Open the app and start playback.
-2. Swipe the app away from "Recent Apps".
-3. **Verify**: The music continues to play (if active) and the notification stays visible.
-4. Pause the music via the notification or widget.
-5. **Verify**: The widget cat should transition to "sit" or "sleep" animation and continue cycling frames even though the app is closed.
-6. Verify that the widget "Next/Prev/Play" buttons still work.
+1.  **Skip Test**: Play a cloud playlist, go to home screen, and tap "Next" on the widget repeatedly. Verify the song eventually loads and plays without getting stuck at 0:00.
+2.  **Network Toggle**: Start playing, turn off Wi-Fi/Data. Verify the UI shows a "Disconnected" or "Retrying" status. Turn it back on and verify playback resumes.
+3.  **UI Check**: Verify the new status pill appears in the Drive sections.
+
+---
+
+**Do you approve of this stability and diagnostic plan?**

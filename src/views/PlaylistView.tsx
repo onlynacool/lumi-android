@@ -22,6 +22,7 @@ type Props = {
   defaultArts: string[];
   brandText: string;
   brandBg: string;
+  isOnline: boolean;
   onBack: () => void;
   onRefresh: () => void;
   onScroll: (scrollTop: number) => void;
@@ -50,6 +51,7 @@ export default function PlaylistView({
   defaultArts,
   brandText,
   brandBg,
+  isOnline,
   onBack,
   onRefresh,
   onScroll,
@@ -69,9 +71,17 @@ export default function PlaylistView({
         <button onClick={onBack} className="p-2 -ml-2 text-zinc-400 hover:text-white transition-colors flex-shrink-0" title="Back to Library">
           <ChevronLeft size={28} />
         </button>
-        <h2 className={`font-black truncate transition-all duration-300 flex-1 text-center ${playlistScroll > 150 ? 'opacity-100 translate-y-0 text-lg' : 'opacity-0 -translate-y-4 text-base'}`}>
-          {playlist.name}
-        </h2>
+        <div className="flex-1 min-w-0 flex flex-col items-center">
+          <h2 className={`font-black truncate transition-all duration-300 w-full text-center ${playlistScroll > 150 ? 'opacity-100 translate-y-0 text-lg' : 'opacity-0 -translate-y-4 text-base'}`}>
+            {playlist.name}
+          </h2>
+          {playlist.type === 'drive' && (
+            <div className={`flex items-center gap-1 mt-0.5 transition-opacity duration-300 ${playlistScroll > 150 ? 'opacity-100' : 'opacity-0'}`}>
+              <div className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+              <span className="text-[8px] font-black uppercase text-zinc-500">{isOnline ? 'Drive Connected' : 'No Connection'}</span>
+            </div>
+          )}
+        </div>
         <button onClick={onRefresh} className="ml-auto text-[10px] font-bold text-zinc-400 border border-zinc-800 bg-zinc-900/50 rounded-full px-4 py-1.5 hover:bg-zinc-800 transition-colors flex-shrink-0">
           Refresh
         </button>

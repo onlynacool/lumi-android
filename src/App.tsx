@@ -61,6 +61,8 @@ export default function App() {
     shuffleMode,
     setShuffleMode,
     repeatMode,
+    playbackState,
+    isOnline,
     playSong,
     togglePlay,
     toggleRepeat,
@@ -109,6 +111,7 @@ export default function App() {
     currentPlaylist,
     currentCover,
     defaultArts,
+    playbackState,
     isQueueOpen,
     isFullScreen,
     isVinylMode,
@@ -180,12 +183,13 @@ export default function App() {
         <HomeView
           localPlaylists={localPlaylists}
           drivePlaylists={drivePlaylists}
-          defaultArts={defaultArts}
+          defaultArts={defaultArts.static}
           driveUrl={driveUrl}
           isProcessing={isProcessing}
           processStatus={processStatus}
           brandText={BRAND_TEXT}
           brandBg={BRAND_BG}
+          isOnline={isOnline}
           onDriveUrlChange={setDriveUrl}
           onConnectFolder={connectFolder}
           onConnectDrive={connectDrive}
@@ -206,9 +210,10 @@ export default function App() {
           editName={editName}
           playlistSearch={playlistSearch}
           sortOrder={sortOrder}
-          defaultArts={defaultArts}
+          defaultArts={defaultArts.static}
           brandText={BRAND_TEXT}
           brandBg={BRAND_BG}
+          isOnline={isOnline}
           onBack={returnToLibrary}
           onRefresh={() => void rescanPlaylist(currentPlaylist)}
           onScroll={setPlaylistScroll}

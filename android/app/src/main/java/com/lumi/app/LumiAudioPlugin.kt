@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.IntentFilter
 import android.content.BroadcastReceiver
 import android.media.MediaMetadataRetriever
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.IBinder
 import android.util.Base64
@@ -20,6 +22,8 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 
 @CapacitorPlugin(name = "LumiAudio")
 class LumiAudioPlugin : Plugin() {
@@ -38,6 +42,7 @@ class LumiAudioPlugin : Plugin() {
                     data.put("currentIndex", intent.getIntExtra("currentIndex", -1))
                     data.put("shuffleMode", intent.getBooleanExtra("shuffleMode", false))
                     data.put("repeatMode", intent.getIntExtra("repeatMode", 0))
+                    data.put("playbackState", intent.getIntExtra("playbackState", 1))
                     notifyListeners("playbackStatus", data)
                 }
                 LumiPlayerService.ACTION_ENDED -> notifyListeners("trackEnded", JSObject())
@@ -144,10 +149,80 @@ class LumiAudioPlugin : Plugin() {
             retriever.setDataSource(context, Uri.parse(uriStr))
             val art = retriever.embeddedPicture
             if (art != null) {
-                val ret = JSObject(); ret.put("cover", "data:image/jpeg;base64,${Base64.encodeToString(art, Base64.NO_WRAP)}")
-                call.resolve(ret)
-            } else call.resolve(JSObject())
-        } catch (e: Exception) { call.reject(e.message) } finally { retriever.release() }
+                val bitmap = decodeScaledBitmap(art, 320, 320)
+                if (bitmap != null) {
+                    val stream = java.io.ByteArrayOutputStream()
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 85, stream)
+                    val bytes = stream.toByteArray()
+                    val ret = JSObject()
+                    ret.put("cover", "data:image/jpeg;base64,${Base64.encodeToString(bytes, Base64.NO_WRAP)}")
+                    call.resolve(ret)
+                    return
+                }
+            }
+            
+            // Fallback: Pick a JPG from default album folder
+            val folderPath = "public/default album"
+            val allAssets = context.assets.list(folderPath) ?: emptyArray()
+            val filtered = allAssets.filter { 
+                val low = it.lowercase()
+                (low.endsWith(".jpg") || low.endsWith(".jpeg") || low.endsWith(".png")) && !low.endsWith(".gif")
+            }.sorted()
+
+            if (filtered.isNotEmpty()) {
+                var hash = 0
+                for (char in uriStr) hash = char.code + ((hash shl 5) - hash)
+                val index = Math.abs(hash) % filtered.size
+                val selectedAsset = filtered[index]
+                
+                context.assets.open("$folderPath/$selectedAsset").use { input ->
+                    val bytes = input.readBytes()
+                    val bitmap = decodeScaledBitmap(bytes, 320, 320)
+                    if (bitmap != null) {
+                        val stream = java.io.ByteArrayOutputStream()
+                        bitmap.compress(Bitmap.CompressFormat.JPEG, 85, stream)
+                        val outBytes = stream.toByteArray()
+                        val ret = JSObject()
+                        ret.put("cover", "data:image/jpeg;base64,${Base64.encodeToString(outBytes, Base64.NO_WRAP)}")
+                        call.resolve(ret)
+                    } else {
+                        call.resolve(JSObject())
+                    }
+                }
+            } else {
+                call.resolve(JSObject())
+            }
+        } catch (e: Exception) { 
+            call.resolve(JSObject()) 
+        } finally { 
+            retriever.release() 
+        }
+    }
+
+    private fun decodeScaledBitmap(data: ByteArray, reqWidth: Int, reqHeight: Int): Bitmap? {
+        return try {
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(data, 0, data.size, options)
+            options.inSampleSize = calculateInSampleSize(options, reqWidth, reqHeight)
+            options.inJustDecodeBounds = false
+            val decoded = BitmapFactory.decodeByteArray(data, 0, data.size, options)
+            if (decoded != null && (decoded.width > reqWidth || decoded.height > reqHeight)) {
+                Bitmap.createScaledBitmap(decoded, reqWidth, reqHeight, true)
+            } else decoded
+        } catch (e: Exception) { null }
+    }
+
+    private fun calculateInSampleSize(options: BitmapFactory.Options, reqWidth: Int, reqHeight: Int): Int {
+        val (height: Int, width: Int) = options.outHeight to options.outWidth
+        var inSampleSize = 1
+        if (height > reqHeight || width > reqWidth) {
+            val halfHeight: Int = height / 2
+            val halfWidth: Int = width / 2
+            while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
+                inSampleSize *= 2
+            }
+        }
+        return inSampleSize
     }
 
     @PluginMethod
@@ -246,4 +321,46 @@ class LumiAudioPlugin : Plugin() {
     fun setShuffle(call: PluginCall) { startServiceProperly(Intent(context, LumiPlayerService::class.java).apply { action = LumiPlayerService.ACTION_SHUFFLE; putExtra("enabled", call.getBoolean("enabled", false)) }); call.resolve() }
     @PluginMethod
     fun setRepeat(call: PluginCall) { startServiceProperly(Intent(context, LumiPlayerService::class.java).apply { action = LumiPlayerService.ACTION_REPEAT; putExtra("mode", call.getInt("mode", 0)) }); call.resolve() }
+
+    @PluginMethod
+    fun clearCache(call: PluginCall) {
+        activity.runOnUiThread {
+            try {
+                // Clear WebView cache
+                val webView = bridge.webView
+                webView.clearCache(true)
+                
+                // Clear LocalStorage and IndexedDB
+                android.webkit.WebStorage.getInstance().deleteAllData()
+                
+                // Clear WebView cookies
+                android.webkit.CookieManager.getInstance().removeAllCookies(null)
+                android.webkit.CookieManager.getInstance().flush()
+                
+                call.resolve()
+            } catch (e: Exception) {
+                call.reject(e.message)
+            }
+        }
+    }
+
+    @PluginMethod
+    fun checkConnectivity(call: PluginCall) {
+        Thread {
+            try {
+                val url = java.net.URL("https://www.googleapis.com/generate_204")
+                val conn = url.openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 5000
+                conn.connect()
+                val success = conn.responseCode == 204
+                val ret = JSObject()
+                ret.put("online", success)
+                call.resolve(ret)
+            } catch (e: Exception) {
+                val ret = JSObject()
+                ret.put("online", false)
+                call.resolve(ret)
+            }
+        }.start()
+    }
 }

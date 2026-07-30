@@ -1,34 +1,49 @@
 import { useEffect, useState } from 'react';
 
+export interface DefaultArtPool {
+  static: string[];
+  animated: string[];
+}
+
 export function useDefaultArtwork() {
-  const [defaultArts, setDefaultArts] = useState<string[]>(['/logo.png']);
+  const [defaultArts, setDefaultArts] = useState<DefaultArtPool>({
+    static: ['/logo.png'],
+    animated: ['/logo.png'],
+  });
 
   useEffect(() => {
     let cancelled = false;
 
     const discover = async () => {
-      const found: string[] = [];
-      const extensions = ['gif', 'png', 'jpg', 'jpeg', 'webp'];
+      const staticFound: string[] = [];
+      const animatedFound: string[] = [];
+      const extensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
 
-      // Capacitor serves public/ as normal web assets. Probe the numbered Lumi
-      // artwork files so Android keeps the same deterministic fallback-art system.
       for (let i = 1; i <= 100; i += 1) {
-        let match: string | null = null;
+        let matchedAtLeastOne = false;
         for (const ext of extensions) {
           const path = `/default album/default-art-${i}.${ext}`;
           try {
             const response = await fetch(path, { method: 'HEAD' });
             if (response.ok) {
-              match = path;
-              break;
+              matchedAtLeastOne = true;
+              if (ext === 'gif') {
+                animatedFound.push(path);
+              } else {
+                staticFound.push(path);
+              }
             }
           } catch {}
         }
-        if (!match) break;
-        found.push(match);
+        if (!matchedAtLeastOne) break;
       }
 
-      if (!cancelled && found.length > 0) setDefaultArts(found);
+      if (!cancelled) {
+        setDefaultArts({
+          static: staticFound.length > 0 ? staticFound : ['/logo.png'],
+          animated: animatedFound.length > 0 ? animatedFound : (staticFound.length > 0 ? staticFound : ['/logo.png']),
+        });
+      }
     };
 
     void discover();

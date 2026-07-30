@@ -66,7 +66,8 @@ private val ZOOM_FRAMES = intArrayOf(
 )
 
         fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
-            val views = RemoteViews(context.packageName, R.layout.lumi_widget)
+            try {
+                val views = RemoteViews(context.packageName, R.layout.lumi_widget)
 
             // Set text from service's last known state
             views.setTextViewText(R.id.widget_title, if (LumiPlayerService.lastTitle.isNotEmpty()) LumiPlayerService.lastTitle else "Not Playing")
@@ -105,6 +106,9 @@ views.setImageViewResource(
             views.setOnClickPendingIntent(R.id.cat_gif, openAppPI)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
+            } catch (e: Exception) {
+                android.util.Log.e("LumiWidget", "Failed to update widget", e)
+            }
         }
 
         private fun getServicePendingIntent(context: Context, action: String): PendingIntent {

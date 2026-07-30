@@ -11,6 +11,7 @@ type Props = {
   processStatus: string;
   brandText: string;
   brandBg: string;
+  isOnline: boolean;
   onDriveUrlChange: (value: string) => void;
   onConnectFolder: () => void;
   onConnectDrive: () => void;
@@ -27,6 +28,7 @@ export default function HomeView({
   processStatus,
   brandText,
   brandBg,
+  isOnline,
   onDriveUrlChange,
   onConnectFolder,
   onConnectDrive,
@@ -37,8 +39,14 @@ export default function HomeView({
     <main className="absolute inset-0 overflow-y-auto scroll-smooth touch-pan-y px-4 pt-[calc(20px+env(safe-area-inset-top))] pb-[calc(110px+env(safe-area-inset-bottom))]">
       <div className="flex items-center gap-3 mb-8">
         <img src="./logo.png" alt="Lumi" className="w-14 h-14 rounded-2xl object-cover shadow-lg" />
-        <div>
-          <h1 className="text-4xl font-black leading-tight">Lumi</h1>
+        <div className="flex-1">
+          <div className="flex items-center justify-between">
+            <h1 className="text-4xl font-black leading-tight">Lumi</h1>
+            <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10`}>
+              <div className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
+              <span className="text-[10px] font-black uppercase tracking-wider text-zinc-400">{isOnline ? 'Cloud Sync' : 'Offline'}</span>
+            </div>
+          </div>
           <p className="text-zinc-400 text-sm font-medium">Your Music Companion.</p>
         </div>
       </div>

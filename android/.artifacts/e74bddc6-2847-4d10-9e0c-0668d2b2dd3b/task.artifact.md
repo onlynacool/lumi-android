@@ -1,3 +1,5 @@
-- [x] Update `LumiPlayerService.kt` to keep service alive on task removal
-- [x] Update `LumiPlayerService.kt` to run widget animation loop continuously
-- [x] Verify build and background persistence
+- [ ] Update `LumiPlayerService.kt` with robust HTTP datasource and retry logic
+- [ ] Update `LumiAudioPlugin.kt` with connectivity check and status state
+- [ ] Update `usePlayback.ts` to handle buffering and network states
+- [ ] Update `HomeView.tsx` and `PlaylistView.tsx` with Network Health indicator
+- [ ] Verify build and connectivity handling

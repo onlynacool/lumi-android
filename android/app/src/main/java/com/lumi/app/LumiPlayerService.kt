@@ -5,11 +5,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -22,6 +24,8 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 
 class LumiPlayerService : Service() {
@@ -57,6 +61,8 @@ class LumiPlayerService : Service() {
 
     private lateinit var player: ExoPlayer
     private var mediaSession: MediaSession? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+    private var retryCount = 0
     private val handler = Handler(Looper.getMainLooper())
 
     private val widgetAnimationRunnable = object : Runnable {
@@ -68,6 +74,7 @@ class LumiPlayerService : Service() {
     private var currentTitle = ""
     private var currentArtist = ""
     private var currentCoverBitmap: Bitmap? = null
+    private var currentMediaIdForArt: String? = null
     // Ordering is fully owned by JS (which sends an already-shuffled/unshuffled list
     // via ACTION_UPDATE_PLAYLIST / ACTION_SET_PLAYLIST). This flag is purely for
     // reporting shuffle on/off state back to JS and the notification — ExoPlayer's
@@ -87,16 +94,28 @@ class LumiPlayerService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+
+        wifiLock = (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
+            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Lumi:WifiLock")
         
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
+        val httpDataSourceFactory = DefaultHttpDataSource.Factory()
+            .setConnectTimeoutMs(15000)
+            .setReadTimeoutMs(30000)
+            .setAllowCrossProtocolRedirects(true)
+
+        val mediaSourceFactory = DefaultMediaSourceFactory(this)
+            .setDataSourceFactory(httpDataSourceFactory)
+
         player = ExoPlayer.Builder(this)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setMediaSourceFactory(mediaSourceFactory)
             .build()
 
         player.repeatMode = Player.REPEAT_MODE_ALL
@@ -105,6 +124,8 @@ class LumiPlayerService : Service() {
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 updateMetadataAndCover()
+                retryCount = 0
+                handleWifiLock(mediaItem)
             }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) {
@@ -112,20 +133,43 @@ class LumiPlayerService : Service() {
                 }
                 updateNotification()
                 updateWidget()
+                broadcastStatus()
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 lastIsPlaying = isPlaying
                 updateNotification()
                 updateWidget()
+                broadcastStatus()
             }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 android.util.Log.e("LumiPlayer", "Playback error: ${error.errorCodeName}", error)
+                handleRetry()
             }
         })
 
         startForeground(NOTIF_ID, buildNotification())
         handler.post(progressRunnable)
         handler.post(widgetAnimationRunnable)
+    }
+
+    private fun handleWifiLock(item: MediaItem?) {
+        val uri = item?.localConfiguration?.uri
+        if (uri?.scheme?.startsWith("http") == true) {
+            if (wifiLock?.isHeld == false) wifiLock?.acquire()
+        } else {
+            if (wifiLock?.isHeld == true) wifiLock?.release()
+        }
+    }
+
+    private fun handleRetry() {
+        if (retryCount < 3) {
+            retryCount++
+            android.util.Log.i("LumiPlayer", "Retrying playback (Attempt $retryCount)...")
+            handler.postDelayed({
+                player.prepare()
+                player.play()
+            }, 2000L)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -296,6 +340,7 @@ class LumiPlayerService : Service() {
         intent.putExtra("currentIndex", player.currentMediaItemIndex)
         intent.putExtra("shuffleMode", isShuffleEnabled)
         intent.putExtra("repeatMode", player.repeatMode)
+        intent.putExtra("playbackState", player.playbackState)
         sendBroadcast(intent)
     }
 
@@ -368,11 +413,13 @@ class LumiPlayerService : Service() {
 
     private fun updateMetadataAndCover() {
         val currentItem = player.currentMediaItem
+        val mediaId = currentItem?.mediaId ?: currentItem?.localConfiguration?.uri?.toString()
+        currentMediaIdForArt = mediaId
+        
         currentTitle = currentItem?.mediaMetadata?.title?.toString() ?: ""
         currentArtist = currentItem?.mediaMetadata?.artist?.toString() ?: ""
         
         val uri = currentItem?.localConfiguration?.uri
-        val mediaId = currentItem?.mediaId ?: uri?.toString()
 
         Thread {
             val retriever = MediaMetadataRetriever()
@@ -383,21 +430,42 @@ class LumiPlayerService : Service() {
                         retriever.setDataSource(this, uri)
                         val art = retriever.embeddedPicture
                         if (art != null) {
-                            val options = BitmapFactory.Options().apply { inSampleSize = 2 }
-                            currentCoverBitmap = BitmapFactory.decodeByteArray(art, 0, art.size, options)
-                            foundArt = true
+                            val bitmap = decodeScaledBitmap(art, 400, 400)
+                            if (mediaId == currentMediaIdForArt) {
+                                currentCoverBitmap = bitmap
+                                foundArt = true
+                            }
                         }
                     } catch (e: Exception) { }
                 }
                 
-                if (!foundArt) currentCoverBitmap = getDefaultArtBitmap(mediaId)
+                if (!foundArt && mediaId == currentMediaIdForArt) {
+                    currentCoverBitmap = getDefaultArtBitmap(mediaId)
+                }
             } catch (e: Exception) {
-                currentCoverBitmap = getDefaultArtBitmap(mediaId)
+                if (mediaId == currentMediaIdForArt) {
+                    currentCoverBitmap = getDefaultArtBitmap(mediaId)
+                }
             } finally {
                 retriever.release()
-                handler.post { updateNotification() }
+                if (mediaId == currentMediaIdForArt) {
+                    handler.post { updateNotification() }
+                }
             }
         }.start()
+    }
+
+    private fun decodeScaledBitmap(data: ByteArray, reqWidth: Int, reqHeight: Int): Bitmap? {
+        return try {
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(data, 0, data.size, options)
+            options.inSampleSize = calculateInSampleSize(options, reqWidth, reqHeight)
+            options.inJustDecodeBounds = false
+            val decoded = BitmapFactory.decodeByteArray(data, 0, data.size, options)
+            if (decoded != null && (decoded.width > reqWidth || decoded.height > reqHeight)) {
+                Bitmap.createScaledBitmap(decoded, reqWidth, reqHeight, true)
+            } else decoded
+        } catch (e: Exception) { null }
     }
 
     private fun getDefaultArtBitmap(id: String?): Bitmap? {
@@ -430,8 +498,12 @@ class LumiPlayerService : Service() {
 
     private fun updateNotification() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val manager = getSystemService(NotificationManager::class.java)
-            manager.notify(NOTIF_ID, buildNotification())
+            try {
+                val manager = getSystemService(NotificationManager::class.java)
+                manager.notify(NOTIF_ID, buildNotification())
+            } catch (e: Exception) {
+                android.util.Log.e("LumiPlayer", "Failed to update notification", e)
+            }
         }
     }
 
@@ -460,6 +532,7 @@ class LumiPlayerService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(progressRunnable)
         handler.removeCallbacks(widgetAnimationRunnable)
+        if (wifiLock?.isHeld == true) wifiLock?.release()
         mediaSession?.release()
         player.release()
         super.onDestroy()

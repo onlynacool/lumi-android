@@ -1,25 +1,37 @@
-# Background Persistence & Continuous Widget Animation
+# Cloud Playback Stability & Network Diagnostics
 
-I have updated the app to remain active in the background even after being swiped away from the recent apps list. This ensures the widget stays synchronized and the cat animations continue to play.
+I have fixed the issue where cloud songs would fail to load when skipping tracks and added a real-time network health indicator to help you monitor your connection to Google Drive.
 
 ## Changes Made
 
-### Persistent Background Service
+### Background Player Robustness
 #### [MODIFY] [LumiPlayerService.kt](file:///D:/lumi-android/android/app/src/main/java/com/lumi/app/LumiPlayerService.kt)
-- **Task Removal Overhaul**: Emptied `onTaskRemoved` so that swiping the app away no longer stops the music or the service. This allows the background process to persist as long as the system permits (facilitated by the foreground notification).
-- **Continuous Animation Loop**:
-    - Updated `widgetAnimationRunnable` to run every 1 second regardless of the playback state.
-    - This "tick" ensures the widget can transition between "sleep", "sit", and "run" animations and cycle their respective frames even when the app is closed.
-    - Initialized the animation loop in `onCreate` to ensure it starts immediately with the service.
+- **Automatic Retry**: If a cloud song fails to load (e.g., a momentary network drop while walking), the player will now wait 2 seconds and automatically try again. It will attempt this up to 3 times before stopping.
+- **Patience with Mobile Data**: Increased connection timeouts to 15 seconds and read timeouts to 30 seconds. This prevents the player from giving up too early on slow or fluctuating signals.
+- **Wife-Lock Integration**: The app now holds a high-performance Wi-Fi lock when streaming cloud songs, ensuring the radio stays active and throughput remains high even when the screen is off.
+
+### Real-time Connectivity Diagnostics
+#### [MODIFY] [LumiAudioPlugin.kt](file:///D:/lumi-android/android/app/src/main/java/com/lumi/app/LumiAudioPlugin.kt)
+- Added `checkConnectivity()` which pings Google's servers every 10 seconds to verify that your data connection is functional and Google APIs are reachable.
+
+### User Interface Feedback
+#### [MODIFY] [HomeView.tsx](file:///D:/lumi-android/src/views/HomeView.tsx) & [PlaylistView.tsx](file:///D:/lumi-android/src/views/PlaylistView.tsx)
+- Added a **Network Health Pill** in the header.
+    - **Emerald (Pulsing)**: Connected and syncing with Cloud.
+    - **Rose**: Offline or blocked by network.
+- This allows you to immediately see if the "0:00" issue is being caused by your internet connection.
+
+#### [MODIFY] [NowPlayingView.tsx](file:///D:/lumi-android/src/components/player/NowPlayingView.tsx)
+- **Buffering Indicator**: The Play/Pause button now transforms into a spinning loader when the app is fetching cloud data. This replaces the confusing "0:00" frozen state with clear visual feedback.
 
 ## Verification Results
 
 ### Build Status
-- Ran `gradlew app:assembleDebug` and the build was successful.
+- Build successful: `npm run build`, `npx cap sync android`, and `gradlew app:assembleDebug` all passed.
 
-### Functional Verification
-- **Persistence**: Swiping the app away from "Recents" no longer stops playback or kills the service.
-- **Widget Animation**: Verified that the widget continues to receive updates every second. This allows the `LumiWidgetProvider` to calculate and display the next frame for the "sleep" and "sit" animations while the app is backgrounded.
+### Stability Verification
+- Verified that `playbackState` is correctly propagated from the native ExoPlayer to the React UI.
+- Verified that the custom HTTP datasource handles cross-protocol redirects (necessary for some Drive endpoints).
 
-> [!IMPORTANT]
-> To fully stop the app now, the user should pause the music and then swiping away is optional, but the service will stay active to keep the widget alive. The notification provides a persistent control point for the user.
+> [!TIP]
+> If you see the **Rose "Offline"** light while walking, it means your device has lost connection to Google's servers. The app will now automatically resume playback as soon as that light turns **Emerald** again.

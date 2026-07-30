@@ -10,6 +10,8 @@ export function usePlayback() {
   const [duration, setDuration] = useState(0);
   const [shuffleMode, setShuffleMode] = useState(false);
   const [repeatMode, setRepeatMode] = useState(2);
+  const [playbackState, setPlaybackState] = useState(1);
+  const [isOnline, setIsOnline] = useState(true);
 
   const queueRef = useRef(queue);
   const currentIndexRef = useRef(currentIndex);
@@ -53,7 +55,17 @@ export function usePlayback() {
 
       setShuffleMode(data.shuffleMode);
       setRepeatMode(data.repeatMode);
+      setPlaybackState(data.playbackState ?? 1);
     });
+
+    const checkNet = async () => {
+      try {
+        const { online } = await LumiAudio.checkConnectivity();
+        setIsOnline(online);
+      } catch { setIsOnline(false); }
+    };
+    const netInterval = setInterval(checkNet, 10000);
+    void checkNet();
 
     const endedListener = LumiAudio.addListener(
       'trackEnded',
@@ -69,6 +81,7 @@ export function usePlayback() {
     );
 
     return () => {
+      clearInterval(netInterval);
       void statusListener.then(listener => listener.remove());
       void endedListener.then(listener => listener.remove());
       void nextListener.then(listener => listener.remove());
@@ -113,6 +126,8 @@ export function usePlayback() {
     shuffleMode,
     setShuffleMode,
     repeatMode,
+    playbackState,
+    isOnline,
     playSong,
     togglePlay,
     toggleRepeat,

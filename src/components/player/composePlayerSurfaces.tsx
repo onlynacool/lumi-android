@@ -1,6 +1,7 @@
 import type React from 'react';
 import { LumiAudio, type LumiSong } from '../../types';
 import type { Playlist } from '../../types';
+import type { DefaultArtPool } from '../../hooks/useDefaultArtwork';
 import QueueSidebar from '../queue/QueueSidebar';
 import MiniPlayer from './MiniPlayer';
 import NowPlayingView from './NowPlayingView';
@@ -11,7 +12,8 @@ type Props = {
   currentPlayingSong: LumiSong | null;
   currentPlaylist: Playlist | null;
   currentCover: string | null;
-  defaultArts: string[];
+  defaultArts: DefaultArtPool;
+  playbackState: number;
   isQueueOpen: boolean;
   isFullScreen: boolean;
   isVinylMode: boolean;
@@ -41,6 +43,7 @@ export default function composePlayerSurfaces({
   currentPlaylist,
   currentCover,
   defaultArts,
+  playbackState,
   isQueueOpen,
   isFullScreen,
   isVinylMode,
@@ -76,7 +79,7 @@ export default function composePlayerSurfaces({
           onClose={onCloseQueue}
           onPlaySong={onPlaySong}
           BRAND_TEXT={brandText}
-          defaultArts={defaultArts}
+          defaultArts={defaultArts.static}
         />
 
         <NowPlayingView
@@ -84,7 +87,8 @@ export default function composePlayerSurfaces({
           song={currentPlayingSong}
           playlist={currentPlaylist}
           currentCover={currentCover}
-          defaultArts={defaultArts}
+          defaultArts={defaultArts.animated}
+          playbackState={playbackState}
           isVinylMode={isVinylMode}
           isPlaying={isPlaying}
           progress={progress}
@@ -110,7 +114,7 @@ export default function composePlayerSurfaces({
       <MiniPlayer
         song={currentPlayingSong}
         currentCover={currentCover}
-        defaultArts={defaultArts}
+        defaultArts={defaultArts.static}
         progress={progress}
         duration={duration}
         isPlaying={isPlaying}
