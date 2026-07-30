@@ -1,0 +1,4 @@
+- `[x]` Adjust widget dimensions for 3-column horizontal width
+- `[x]` Update widget layout for compact size (text sizes, button scales)
+- `[x]` Fix GIF animation for Android 14 (using `RemoteViews` compatible approach)
+- `[x]` Verify widget resizing and animation on Android 14 device

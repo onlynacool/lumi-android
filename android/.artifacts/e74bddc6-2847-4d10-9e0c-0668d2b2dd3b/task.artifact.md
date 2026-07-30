@@ -1,0 +1,3 @@
+- [x] Update `LumiPlayerService.kt` to keep service alive on task removal
+- [x] Update `LumiPlayerService.kt` to run widget animation loop continuously
+- [x] Verify build and background persistence

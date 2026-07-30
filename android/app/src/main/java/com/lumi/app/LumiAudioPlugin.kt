@@ -25,6 +25,7 @@ import com.getcapacitor.annotation.CapacitorPlugin
 class LumiAudioPlugin : Plugin() {
 
     private val supportedExt = setOf("mp3", "flac", "wav", "ogg", "m4a", "aac", "opus", "alac", "aiff", "ape")
+    private var loadTime = 0L
 
     private val statusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -55,6 +56,7 @@ class LumiAudioPlugin : Plugin() {
     }
 
     override fun load() {
+        loadTime = System.currentTimeMillis()
         val filter = IntentFilter().apply {
             addAction(LumiPlayerService.ACTION_STATUS)
             addAction(LumiPlayerService.ACTION_ENDED)
@@ -151,6 +153,15 @@ class LumiAudioPlugin : Plugin() {
     @PluginMethod
     fun play(call: PluginCall) {
         val uriStr = call.getString("uri") ?: return call.reject("uri required")
+
+        // Guard: If we just loaded and the service says it's already playing this, ignore the JS 'restore'
+        if (System.currentTimeMillis() - loadTime < 3000) {
+            if (LumiPlayerService.lastIsPlaying && LumiPlayerService.lastTitle == call.getString("title")) {
+                call.resolve()
+                return
+            }
+        }
+
         val intent = Intent(context, LumiPlayerService::class.java).apply {
             action = LumiPlayerService.ACTION_PLAY
             setData(Uri.parse(uriStr))
@@ -165,6 +176,20 @@ class LumiAudioPlugin : Plugin() {
     @PluginMethod
     fun setPlaylist(call: PluginCall) {
         val songs = call.getArray("songs") ?: return call.reject("songs required")
+        val index = call.getInt("index", 0)
+
+        // Guard: JS often tries to 'restore' state on boot. If the service is already
+        // playing and it's within the first 3 seconds of plugin load, we check if
+        // the index matches. If it does NOT match the service's current index,
+        // it means JS is trying to push STALE info (from before a widget skip).
+        if (System.currentTimeMillis() - loadTime < 3000 && LumiPlayerService.lastCurrentIndex != -1) {
+            if (LumiPlayerService.lastCurrentIndex != index) {
+                // Stale restore detected. Ignore JS and let the service win.
+                call.resolve()
+                return
+            }
+        }
+
         val uris = mutableListOf<String>(); val titles = mutableListOf<String>(); val artists = mutableListOf<String>()
         for (i in 0 until songs.length()) {
             val s = songs.getJSONObject(i)

@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- READ_EXTERNAL_STORAGE only needed for devices on Android 12L (API 32) and below -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
@@ -35,6 +36,16 @@
             android:name="com.lumi.app.LumiPlayerService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="false" />
+
+        <receiver android:name=".LumiWidgetProvider" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.lumi.app.UPDATE_WIDGET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lumi_widget_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

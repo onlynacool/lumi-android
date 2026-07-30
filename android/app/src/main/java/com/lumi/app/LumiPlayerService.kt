@@ -3,6 +3,7 @@ package com.lumi.app
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.graphics.Bitmap
@@ -49,12 +50,21 @@ class LumiPlayerService : Service() {
         @Volatile var lastCurrentIndex = -1
         @Volatile var lastShuffleMode = false
         @Volatile var lastRepeatMode = Player.REPEAT_MODE_ALL
+        @Volatile var lastTitle = ""
+        @Volatile var lastArtist = ""
         @Volatile var nextCoverB64: String? = null
     }
 
     private lateinit var player: ExoPlayer
     private var mediaSession: MediaSession? = null
     private val handler = Handler(Looper.getMainLooper())
+
+    private val widgetAnimationRunnable = object : Runnable {
+        override fun run() {
+            updateWidget()
+            handler.postDelayed(this, 1000L)
+        }
+    }
     private var currentTitle = ""
     private var currentArtist = ""
     private var currentCoverBitmap: Bitmap? = null
@@ -85,6 +95,8 @@ class LumiPlayerService : Service() {
 
         player = ExoPlayer.Builder(this)
             .setAudioAttributes(audioAttributes, true)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
         player.repeatMode = Player.REPEAT_MODE_ALL
@@ -99,10 +111,12 @@ class LumiPlayerService : Service() {
                     sendBroadcast(Intent(ACTION_ENDED).setPackage(packageName))
                 }
                 updateNotification()
+                updateWidget()
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 lastIsPlaying = isPlaying
                 updateNotification()
+                updateWidget()
             }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 android.util.Log.e("LumiPlayer", "Playback error: ${error.errorCodeName}", error)
@@ -111,12 +125,20 @@ class LumiPlayerService : Service() {
 
         startForeground(NOTIF_ID, buildNotification())
         handler.post(progressRunnable)
+        handler.post(widgetAnimationRunnable)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_PLAY -> {
                 val uriString = intent.getStringExtra("uri") ?: intent.dataString ?: return START_NOT_STICKY
+                
+                // If already playing this exact URI, just ensure it's playing and return
+                if (player.currentMediaItem?.mediaId == uriString && player.playbackState != Player.STATE_IDLE) {
+                    if (!player.isPlaying) player.play()
+                    return START_STICKY
+                }
+
                 val uri = Uri.parse(uriString)
                 
                 currentTitle = intent.getStringExtra("title") ?: ""
@@ -171,6 +193,18 @@ class LumiPlayerService : Service() {
                 val artists = intent.getStringArrayExtra("artists")
                 val index = intent.getIntExtra("index", 0)
                 val autoPlay = intent.getBooleanExtra("autoPlay", true)
+
+                // If it's the same playlist and we're already at the correct index, don't restart
+                if (isSamePlaylist(uris)) {
+                    if (player.currentMediaItemIndex == index && player.playbackState != Player.STATE_IDLE) {
+                        if (autoPlay && !player.isPlaying) player.play()
+                        return START_STICKY
+                    }
+                    // If same playlist but different index, just seek
+                    player.seekTo(index, 0L)
+                    if (autoPlay) player.play()
+                    return START_STICKY
+                }
 
                 val items = uris.mapIndexed { i, u ->
                     MediaItem.Builder()
@@ -252,6 +286,9 @@ class LumiPlayerService : Service() {
         lastCurrentIndex = player.currentMediaItemIndex
         lastShuffleMode = isShuffleEnabled
         lastRepeatMode = player.repeatMode
+        lastTitle = currentTitle
+        lastArtist = currentArtist
+
         val intent = Intent(ACTION_STATUS).setPackage(packageName)
         intent.putExtra("isPlaying", player.isPlaying)
         intent.putExtra("positionMs", lastPositionMs)
@@ -272,38 +309,46 @@ class LumiPlayerService : Service() {
 
     @UnstableApi
     private fun buildNotification(): Notification {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val contentIntent = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
         val playPauseAction = if (player.isPlaying) {
             NotificationCompat.Action(android.R.drawable.ic_media_pause, "Pause", 
-                android.app.PendingIntent.getService(this, 0, Intent(this, LumiPlayerService::class.java).apply { action = ACTION_PAUSE }, android.app.PendingIntent.FLAG_IMMUTABLE))
+                PendingIntent.getService(this, 0, Intent(this, LumiPlayerService::class.java).apply { action = ACTION_PAUSE }, PendingIntent.FLAG_IMMUTABLE))
         } else {
             NotificationCompat.Action(android.R.drawable.ic_media_play, "Play", 
-                android.app.PendingIntent.getService(this, 0, Intent(this, LumiPlayerService::class.java).apply { action = ACTION_RESUME }, android.app.PendingIntent.FLAG_IMMUTABLE))
+                PendingIntent.getService(this, 0, Intent(this, LumiPlayerService::class.java).apply { action = ACTION_RESUME }, PendingIntent.FLAG_IMMUTABLE))
         }
 
         val prevAction = NotificationCompat.Action(android.R.drawable.ic_media_previous, "Previous", 
-            android.app.PendingIntent.getService(this, 0, Intent(this, LumiPlayerService::class.java).apply { action = ACTION_PREV }, android.app.PendingIntent.FLAG_IMMUTABLE))
+            PendingIntent.getService(this, 0, Intent(this, LumiPlayerService::class.java).apply { action = ACTION_PREV }, PendingIntent.FLAG_IMMUTABLE))
         
         val nextAction = NotificationCompat.Action(android.R.drawable.ic_media_next, "Next", 
-            android.app.PendingIntent.getService(this, 0, Intent(this, LumiPlayerService::class.java).apply { action = ACTION_NEXT }, android.app.PendingIntent.FLAG_IMMUTABLE))
+            PendingIntent.getService(this, 0, Intent(this, LumiPlayerService::class.java).apply { action = ACTION_NEXT }, PendingIntent.FLAG_IMMUTABLE))
 
         val shuffleAction = NotificationCompat.Action(android.R.drawable.ic_menu_directions, "Shuffle", 
-            android.app.PendingIntent.getService(this, 0, Intent(this, LumiPlayerService::class.java).apply { 
+            PendingIntent.getService(this, 0, Intent(this, LumiPlayerService::class.java).apply { 
                 action = ACTION_SHUFFLE
                 putExtra("enabled", !isShuffleEnabled)
-            }, android.app.PendingIntent.FLAG_IMMUTABLE))
+            }, PendingIntent.FLAG_IMMUTABLE))
 
         val repeatAction = NotificationCompat.Action(android.R.drawable.ic_menu_revert, "Repeat", 
-            android.app.PendingIntent.getService(this, 0, Intent(this, LumiPlayerService::class.java).apply { 
+            PendingIntent.getService(this, 0, Intent(this, LumiPlayerService::class.java).apply { 
                 action = ACTION_REPEAT
                 putExtra("mode", (player.repeatMode + 1) % 3)
-            }, android.app.PendingIntent.FLAG_IMMUTABLE))
+            }, PendingIntent.FLAG_IMMUTABLE))
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(currentTitle)
             .setContentText(currentArtist)
+            .setContentIntent(contentIntent)
             .setOngoing(player.isPlaying)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
             .addAction(shuffleAction)
             .addAction(prevAction)
             .addAction(playPauseAction)
@@ -390,10 +435,31 @@ class LumiPlayerService : Service() {
         }
     }
 
+    private fun updateWidget() {
+        val intent = Intent(LumiWidgetProvider.ACTION_UPDATE_WIDGET)
+        intent.setPackage(packageName)
+        sendBroadcast(intent)
+    }
+
+    private fun isSamePlaylist(newUris: Array<String>?): Boolean {
+        if (newUris == null) return false
+        if (newUris.size != player.mediaItemCount) return false
+        for (i in 0 until player.mediaItemCount) {
+            if (player.getMediaItemAt(i).mediaId != newUris[i]) return false
+        }
+        return true
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        // Keep service alive to support widget updates even if app is swiped away
+    }
 
     override fun onDestroy() {
         handler.removeCallbacks(progressRunnable)
+        handler.removeCallbacks(widgetAnimationRunnable)
         mediaSession?.release()
         player.release()
         super.onDestroy()

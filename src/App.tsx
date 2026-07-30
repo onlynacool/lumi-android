@@ -174,7 +174,7 @@ export default function App() {
     <DesktopLayout
       overlays={playerSurfaces.overlays}
       player={playerSurfaces.player}
-      floating={<CatPet />}
+      //floating={<CatPet />}
     >
       {activeView === 'home' && (
         <HomeView
