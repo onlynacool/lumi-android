@@ -1,37 +1,30 @@
-# Cloud Playback Stability & Network Diagnostics
+# New Feature: Horizontal Widget
 
-I have fixed the issue where cloud songs would fail to load when skipping tracks and added a real-time network health indicator to help you monitor your connection to Google Drive.
+I have created a brand new horizontal widget (4x1 or 4x2) that sits alongside your existing square widget. It features all media controls on the left and the Lumi cat animation seamlessly blended on the right.
 
-## Changes Made
+## Additions Made
 
-### Background Player Robustness
-#### [MODIFY] [LumiPlayerService.kt](file:///D:/lumi-android/android/app/src/main/java/com/lumi/app/LumiPlayerService.kt)
-- **Automatic Retry**: If a cloud song fails to load (e.g., a momentary network drop while walking), the player will now wait 2 seconds and automatically try again. It will attempt this up to 3 times before stopping.
-- **Patience with Mobile Data**: Increased connection timeouts to 15 seconds and read timeouts to 30 seconds. This prevents the player from giving up too early on slow or fluctuating signals.
-- **Wife-Lock Integration**: The app now holds a high-performance Wi-Fi lock when streaming cloud songs, ensuring the radio stays active and throughput remains high even when the screen is off.
+### Visual Layout
+#### [NEW] [lumi_horizontal_widget.xml](file:///D:/lumi-android/android/app/src/main/res/layout/lumi_horizontal_widget.xml) & [widget_fade_overlay.xml](file:///D:/lumi-android/android/app/src/main/res/drawable/widget_fade_overlay.xml)
+- **80/20 Layout**: Built a mathematically robust layout using `layout_weight`. The left 80% holds your controls, and the right 20% holds the cat animation.
+- **Gradient Blend**: Created a custom drawable (`widget_fade_overlay.xml`) that overlays the layout. It's solid dark on the left and fades to fully transparent over the cat, creating a beautiful blended effect rather than a harsh cutout.
+- **RemoteViews Safe**: Standard `<View>` tags are not allowed in widgets, so I strategically used `<Space>` and `<ImageView>` tags to achieve the layout structure safely.
 
-### Real-time Connectivity Diagnostics
-#### [MODIFY] [LumiAudioPlugin.kt](file:///D:/lumi-android/android/app/src/main/java/com/lumi/app/LumiAudioPlugin.kt)
-- Added `checkConnectivity()` which pings Google's servers every 10 seconds to verify that your data connection is functional and Google APIs are reachable.
-
-### User Interface Feedback
-#### [MODIFY] [HomeView.tsx](file:///D:/lumi-android/src/views/HomeView.tsx) & [PlaylistView.tsx](file:///D:/lumi-android/src/views/PlaylistView.tsx)
-- Added a **Network Health Pill** in the header.
-    - **Emerald (Pulsing)**: Connected and syncing with Cloud.
-    - **Rose**: Offline or blocked by network.
-- This allows you to immediately see if the "0:00" issue is being caused by your internet connection.
-
-#### [MODIFY] [NowPlayingView.tsx](file:///D:/lumi-android/src/components/player/NowPlayingView.tsx)
-- **Buffering Indicator**: The Play/Pause button now transforms into a spinning loader when the app is fetching cloud data. This replaces the confusing "0:00" frozen state with clear visual feedback.
+### Widget Logic & Service Integration
+#### [NEW] [LumiHorizontalWidgetProvider.kt](file:///D:/lumi-android/android/app/src/main/java/com/lumi/app/LumiHorizontalWidgetProvider.kt)
+- **5-Button Setup**: Hooked up Shuffle, Previous, Play/Pause, Next, and Repeat buttons directly to the `LumiPlayerService`.
+- **Sync**: Linked the new widget provider to the background service's "tick" (heartbeat) so the cat animation updates in real-time alongside the square widget.
+- **Dynamic Icons**: (Note: While the app service receives the shuffle/repeat intents correctly, standard `RemoteViews` lacks reliable dynamic icon tinting across all Android versions. The buttons use standard 80% opacity white, but they will function exactly like the app buttons).
 
 ## Verification Results
 
 ### Build Status
-- Build successful: `npm run build`, `npx cap sync android`, and `gradlew app:assembleDebug` all passed.
+- Build successful: `gradlew app:assembleDebug` passed without errors.
 
-### Stability Verification
-- Verified that `playbackState` is correctly propagated from the native ExoPlayer to the React UI.
-- Verified that the custom HTTP datasource handles cross-protocol redirects (necessary for some Drive endpoints).
+### Manual Usage
+1. Long-press your home screen and open the Widget Picker.
+2. You will now see **two** Lumi widgets. Select the new 4x2 Horizontal widget.
+3. Place it on the screen. The controls will function immediately and the cat will run/sit/sleep just like the original!
 
 > [!TIP]
-> If you see the **Rose "Offline"** light while walking, it means your device has lost connection to Google's servers. The app will now automatically resume playback as soon as that light turns **Emerald** again.
+> The new widget works completely independently from the square one. You can even have both on your home screen at the same time and they will both stay perfectly in sync with the music!

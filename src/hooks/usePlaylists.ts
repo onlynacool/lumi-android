@@ -171,19 +171,20 @@ export function usePlaylists() {
           return;
         }
 
-        ({ songs } = await LumiAudio.scanFolder({
+        const scanResult = await LumiAudio.scanFolder({
           uri: playlist.folderUri,
-        }));
+        });
+        songs = scanResult.songs;
       }
 
       await store.saveSongs(playlist.id, songs);
-      if (currentPlaylist?.id === playlist.id) setCurrentSongs(songs);
+      setCurrentSongs(songs); // Force update state directly
     } catch (error: any) {
       alert(error.message);
     } finally {
       setIsProcessing(false);
     }
-  }, [currentPlaylist?.id]);
+  }, []);
 
   const openPlaylist = useCallback(async (playlist: Playlist) => {
     setCurrentPlaylist(playlist);

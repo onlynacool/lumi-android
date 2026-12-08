@@ -1,5 +1,6 @@
-- [ ] Update `LumiPlayerService.kt` with robust HTTP datasource and retry logic
-- [ ] Update `LumiAudioPlugin.kt` with connectivity check and status state
-- [ ] Update `usePlayback.ts` to handle buffering and network states
-- [ ] Update `HomeView.tsx` and `PlaylistView.tsx` with Network Health indicator
-- [ ] Verify build and connectivity handling
+- [x] Create `widget_fade_overlay.xml` gradient drawable
+- [x] Create `lumi_horizontal_widget_info.xml` configuration
+- [x] Create `lumi_horizontal_widget.xml` layout (80/20 split with fade)
+- [x] Create `LumiHorizontalWidgetProvider.kt` with logic for 5 buttons
+- [x] Register new widget in `AndroidManifest.xml`
+- [x] Verify build and layout

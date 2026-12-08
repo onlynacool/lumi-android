@@ -16,6 +16,7 @@ type Props = {
   currentPlayingSong: LumiSong | null;
   isPlaying: boolean;
   isEditing: boolean;
+  isProcessing: boolean;
   editName: string;
   playlistSearch: string;
   sortOrder: SongSortOrder;
@@ -45,6 +46,7 @@ export default function PlaylistView({
   currentPlayingSong,
   isPlaying,
   isEditing,
+  isProcessing,
   editName,
   playlistSearch,
   sortOrder,
@@ -82,8 +84,12 @@ export default function PlaylistView({
             </div>
           )}
         </div>
-        <button onClick={onRefresh} className="ml-auto text-[10px] font-bold text-zinc-400 border border-zinc-800 bg-zinc-900/50 rounded-full px-4 py-1.5 hover:bg-zinc-800 transition-colors flex-shrink-0">
-          Refresh
+        <button
+          onClick={onRefresh}
+          disabled={isProcessing}
+          className={`ml-auto text-[10px] font-bold border border-zinc-800 rounded-full px-4 py-1.5 flex-shrink-0 transition-colors ${isProcessing ? 'text-cyan-400 bg-cyan-900/20' : 'text-zinc-400 bg-zinc-900/50 hover:bg-zinc-800'}`}
+        >
+          {isProcessing ? 'Refreshing...' : 'Refresh'}
         </button>
       </div>
 

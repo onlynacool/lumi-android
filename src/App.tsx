@@ -207,6 +207,7 @@ export default function App() {
           currentPlayingSong={currentPlayingSong}
           isPlaying={isPlaying}
           isEditing={isEditing}
+          isProcessing={isProcessing}
           editName={editName}
           playlistSearch={playlistSearch}
           sortOrder={sortOrder}

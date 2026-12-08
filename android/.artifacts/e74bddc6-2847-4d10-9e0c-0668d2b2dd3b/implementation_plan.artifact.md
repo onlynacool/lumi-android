@@ -1,51 +1,41 @@
-# Implementation Plan - Cloud Playback Stability & Network Diagnostics
+# Implementation Plan - New Horizontal Widget (with Fade Blend)
 
-This plan addresses the issue where cloud songs fail to load when skipping from the widget and adds a network health indicator for Drive playlists.
-
-## User Review Required
-
-> [!IMPORTANT]
-> I will be adding a **Network Health** indicator to the top of the app. This will help you identify if Google Drive connectivity is lost while you're walking outside or on a weak data connection.
->
-> For the playback failure, I will implement a **Retry & Robust HTTP** logic. If a cloud song fails to load (the "0:00" issue), the player will automatically attempt to reconnect.
+The goal is to create a 4x1/4x2 horizontal widget alongside the existing square widget. It will feature an 80/20 split with a seamless gradient fade from the black control section into the cat animation.
 
 ## Proposed Changes
 
-### Media Service (Android)
+### 1. New Widget Layout
+#### [NEW] [lumi_horizontal_widget.xml](file:///D:/lumi-android/android/app/src/main/res/layout/lumi_horizontal_widget.xml)
+- **Root**: `FrameLayout` with the standard white border background.
+- **Background Layer**:
+    - Place the `cat_gif` `ImageView` on the far right (width 25-30% to allow for the blend overlap).
+- **Foreground Overlay (The Fade)**:
+    - Add a `View` that covers the left side and extends over the image, using a `shape` drawable with a gradient (solid black on the left, fading to transparent on the right).
+- **Control Layer**:
+    - A `LinearLayout` occupying the left 80%, containing the Song Title, Artist, and the 5 buttons (Shuffle, Prev, Play/Pause, Next, Repeat).
+    - Ensure `android:elevation` is removed from all buttons to prevent `RemoteViews` crashes.
 
-#### [MODIFY] [LumiPlayerService.kt](file:///D:/lumi-android/android/app/src/main/java/com/lumi/app/LumiPlayerService.kt)
-- **Robust HTTP Factory**: Configure `DefaultHttpDataSource` with a 15-second connect timeout and 30-second read timeout. This ensures the player is more patient with mobile data.
-- **Error Handing & Retry**:
-    - Implement a `retryCount` mechanism in `onPlayerError`. If a remote song fails, the player will wait 2 seconds and try again (up to 3 times).
-    - Add `playbackState` (Idle, Buffering, Ready, Ended) to the broadcast status so the UI can show a "Connecting..." state instead of "0:00".
-- **Wake Lock**: Explicitly ensure `WifiLock` is held for remote URIs if Wi-Fi is available.
+### 2. Gradient Resource
+#### [NEW] [widget_fade_overlay.xml](file:///D:/lumi-android/android/app/src/main/res/drawable/widget_fade_overlay.xml)
+- A `<shape>` drawable containing a `<gradient>` from `#FF1A1C2E` (or solid black) to `#001A1C2E` (transparent) to create the seamless blend.
 
-### Capacitor Plugin (Android)
+### 3. New Widget Configuration
+#### [NEW] [lumi_horizontal_widget_info.xml](file:///D:/lumi-android/android/app/src/main/res/xml/lumi_horizontal_widget_info.xml)
+- Set `targetCellWidth="4"`, `targetCellHeight="2"`, `minWidth="250dp"`, `minHeight="110dp"`.
 
-#### [MODIFY] [LumiAudioPlugin.kt](file:///D:/lumi-android/android/app/src/main/java/com/lumi/app/LumiAudioPlugin.kt)
-- **New Method: `checkConnectivity`**: Pings the Google Drive API to verify if the key/token is valid and the network is reachable.
-- Update the status broadcast to include the new playback state fields.
+### 4. New Widget Provider
+#### [NEW] [LumiHorizontalWidgetProvider.kt](file:///D:/lumi-android/android/app/src/main/java/com/lumi/app/LumiHorizontalWidgetProvider.kt)
+- Create a new class extending `AppWidgetProvider`.
+- Clone the frame-by-frame animation logic.
+- Hook up all 5 `PendingIntents`.
+- **Dynamic Icons**: Programmatically update the Shuffle and Repeat icon resources (e.g., using standard Android drawables or toggling colors if possible in RemoteViews) based on `LumiPlayerService` state.
 
-### User Interface (TypeScript)
-
-#### [MODIFY] [HomeView.tsx](file:///D:/lumi-android/src/views/HomeView.tsx) & [PlaylistView.tsx](file:///D:/lumi-android/src/views/PlaylistView.tsx)
-- Add a small "Cloud Status" indicator in the header.
-- Green = Connected, Yellow = Reconnecting/Weak, Red = Offline.
-
-#### [MODIFY] [usePlayback.ts](file:///D:/lumi-android/src/hooks/usePlayback.ts)
-- Update state to handle `playbackState` and `error` from the native layer.
-- Ensure the UI shows a loading spinner or "Buffering" text when the player is fetching cloud data.
+### 5. Manifest Registration
+#### [MODIFY] [AndroidManifest.xml](file:///D:/lumi-android/android/app/src/main/AndroidManifest.xml)
+- Register `<receiver android:name=".LumiHorizontalWidgetProvider">`.
 
 ## Verification Plan
-
-### Automated Tests
-- Build with `gradlew app:assembleDebug`.
-
-### Manual Verification
-1.  **Skip Test**: Play a cloud playlist, go to home screen, and tap "Next" on the widget repeatedly. Verify the song eventually loads and plays without getting stuck at 0:00.
-2.  **Network Toggle**: Start playing, turn off Wi-Fi/Data. Verify the UI shows a "Disconnected" or "Retrying" status. Turn it back on and verify playback resumes.
-3.  **UI Check**: Verify the new status pill appears in the Drive sections.
-
----
-
-**Do you approve of this stability and diagnostic plan?**
+1. Build with `gradlew app:assembleDebug`.
+2. Place the new widget on the home screen.
+3. Verify the black background seamlessly fades into the cat animation.
+4. Verify all 5 buttons trigger their respective actions in the background service.

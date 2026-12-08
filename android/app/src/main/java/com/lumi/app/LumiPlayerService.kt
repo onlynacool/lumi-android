@@ -23,6 +23,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
@@ -108,8 +109,10 @@ class LumiPlayerService : Service() {
             .setReadTimeoutMs(30000)
             .setAllowCrossProtocolRedirects(true)
 
+        val dataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
+
         val mediaSourceFactory = DefaultMediaSourceFactory(this)
-            .setDataSourceFactory(httpDataSourceFactory)
+            .setDataSourceFactory(dataSourceFactory)
 
         player = ExoPlayer.Builder(this)
             .setAudioAttributes(audioAttributes, true)
@@ -509,9 +512,10 @@ class LumiPlayerService : Service() {
     }
 
     private fun updateWidget() {
-        val intent = Intent(LumiWidgetProvider.ACTION_UPDATE_WIDGET)
-        intent.setPackage(packageName)
-        sendBroadcast(intent)
+        val intent1 = Intent(LumiWidgetProvider.ACTION_UPDATE_WIDGET).apply { setPackage(packageName) }
+        val intent2 = Intent(LumiHorizontalWidgetProvider.ACTION_UPDATE_WIDGET).apply { setPackage(packageName) }
+        sendBroadcast(intent1)
+        sendBroadcast(intent2)
     }
 
     private fun isSamePlaylist(newUris: Array<String>?): Boolean {
